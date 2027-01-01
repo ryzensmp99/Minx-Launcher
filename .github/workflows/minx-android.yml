@@ -76,39 +76,71 @@ jobs:
       - name: Prepare output directory
         run: mkdir -p out
 
-      - name: Enable Compose plugin and Minx Gradle config
+      - name: Enable Compose plugin, Minx Gradle config, and Manifest entry
         run: |
           python3 - <<'PY'
           import re
           from pathlib import Path
 
-          p = Path("app_mojo/build.gradle")
-          text = p.read_text(encoding="utf-8")
-          changed = False
+          gradle_path = Path("app_mojo/build.gradle")
+          gradle_text = gradle_path.read_text(encoding="utf-8")
+          gradle_changed = False
 
-          if not re.search(r"^\s*id\s+['\"]org\.jetbrains\.kotlin\.plugin\.compose['\"]", text, re.M):
+          if not re.search(r"^\s*id\s+['\"]org\.jetbrains\.kotlin\.plugin\.compose['\"]", gradle_text, re.M):
               new_text, count = re.subn(
                   r"^([ \t]*)(id\s+['\"]org\.jetbrains\.kotlin\.android['\"]\s+version\s+['\"]([^'\"]+)['\"])",
                   r"\1\2\n\1id 'org.jetbrains.kotlin.plugin.compose' version '\3'",
-                  text,
+                  gradle_text,
                   count=1,
                   flags=re.M,
               )
               if count:
-                  text = new_text
-                  changed = True
+                  gradle_text = new_text
+                  gradle_changed = True
               else:
                   raise SystemExit("ERROR: Could not find org.jetbrains.kotlin.android plugin declaration in app_mojo/build.gradle")
 
-          if not re.search(r"^\s*apply\s+from:\s*['\"]minx\.gradle['\"]", text, re.M):
-              text = text.rstrip() + "\n\napply from: 'minx.gradle'\n"
-              changed = True
+          if not re.search(r"^\s*apply\s+from:\s*['\"]minx\.gradle['\"]", gradle_text, re.M):
+              gradle_text = gradle_text.rstrip() + "\n\napply from: 'minx.gradle'\n"
+              gradle_changed = True
 
-          if changed:
-              p.write_text(text, encoding="utf-8")
-              print("Patched app_mojo/build.gradle: enabled Compose compiler plugin and applied minx.gradle")
+          if gradle_changed:
+              gradle_path.write_text(gradle_text, encoding="utf-8")
+              print("Patched app_mojo/build.gradle for Minx Edition Compose build.")
           else:
-              print("app_mojo/build.gradle already enables Compose compiler plugin and applies minx.gradle")
+              print("app_mojo/build.gradle already configured for Minx Edition.")
+
+          manifest_path = Path("app_mojo/src/main/AndroidManifest.xml")
+          if manifest_path.exists():
+              manifest_text = manifest_path.read_text(encoding="utf-8")
+              if "git.artdeell.mojo.minx.MinxLauncherActivity" not in manifest_text:
+                  activity_block = (
+                      "\n        <activity\n"
+                      "            android:name=\"git.artdeell.mojo.minx.MinxLauncherActivity\"\n"
+                      "            android:configChanges=\"orientation|screenSize|keyboardHidden|keyboard|navigation\"\n"
+                      "            android:exported=\"true\"\n"
+                      "            android:label=\"@string/minx_app_name\"\n"
+                      "            android:launchMode=\"singleTask\"\n"
+                      "            android:screenOrientation=\"sensorLandscape\"\n"
+                      "            android:theme=\"@style/Theme.MinxEdition\">\n"
+                      "            <intent-filter>\n"
+                      "                <action android:name=\"android.intent.action.MAIN\" />\n"
+                      "                <category android:name=\"android.intent.category.LAUNCHER\" />\n"
+                      "            </intent-filter>\n"
+                      "        </activity>\n"
+                  )
+                  if "<category android:name=\"android.intent.category.LAUNCHER\"" in manifest_text:
+                      manifest_text = manifest_text.replace(
+                          "<category android:name=\"android.intent.category.LAUNCHER\" />",
+                          "<!-- Moved LAUNCHER category to MinxLauncherActivity -->",
+                          1,
+                      )
+                  if "</application>" in manifest_text:
+                      manifest_text = manifest_text.replace("</application>", activity_block + "    </application>", 1)
+                      manifest_path.write_text(manifest_text, encoding="utf-8")
+                      print("Registered MinxLauncherActivity in AndroidManifest.xml.")
+              else:
+                  print("MinxLauncherActivity already registered in AndroidManifest.xml.")
           PY
 
       - name: Build Minx-Launcher Debug APK (Full)
@@ -131,14 +163,18 @@ jobs:
       - name: Build Minx-Launcher Release APK (Full)
         if: github.event_name != 'pull_request' && env.MOJOPUB_KEYSTORE_PASSWORD != ''
         run: |
-          gradle :app_mojo:assembleFullPubRelease --no-daemon --stacktrace
-          cp app_mojo/build/outputs/apk/full/pubRelease/app_mojo-full-pubRelease.apk out/Minx-Launcher-release-full.apk
+          if [ -f app_mojo/mojo_release_next.jks ]; then
+            gradle :app_mojo:assembleFullPubRelease --no-daemon --stacktrace
+            cp app_mojo/build/outputs/apk/full/pubRelease/app_mojo-full-pubRelease.apk out/Minx-Launcher-release.apk
+          else
+            echo "Release keystore not found; skipping signed release build."
+          fi
 
-      - name: Generate checksums
+      - name: Generate MD5 checksums
         run: |
           cd out
           for f in *.apk; do
-            md5sum "$f" > "$f.md5"
+            [ -f "$f" ] && md5sum "$f" > "${f%.apk}.md5"
           done
 
       - name: Upload Minx-Launcher Debug APK (Full)
@@ -147,7 +183,7 @@ jobs:
           name: Minx-Launcher-debug-full
           path: |
             out/Minx-Launcher-debug-full.apk
-            out/Minx-Launcher-debug-full.apk.md5
+            out/Minx-Launcher-debug-full.md5
 
       - name: Upload Minx-Launcher Debug APK (Noruntime)
         uses: actions/upload-artifact@v4
@@ -155,13 +191,14 @@ jobs:
           name: Minx-Launcher-debug-noruntime
           path: |
             out/Minx-Launcher-debug-noruntime.apk
-            out/Minx-Launcher-debug-noruntime.apk.md5
+            out/Minx-Launcher-debug-noruntime.md5
 
       - name: Upload Minx-Launcher Release APK
         if: github.event_name != 'pull_request' && env.MOJOPUB_KEYSTORE_PASSWORD != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Minx-Launcher-release-full
+          name: Minx-Launcher-release
           path: |
-            out/Minx-Launcher-release-full.apk
-            out/Minx-Launcher-release-full.apk.md5
+            out/Minx-Launcher-release.apk
+            out/Minx-Launcher-release.md5
+          if-no-files-found: ignore
