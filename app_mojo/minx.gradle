@@ -1,7 +1,6 @@
-// Minx-Launcher (Minx Edition) Gradle configuration plugin.
-// Apply at the bottom of app_mojo/build.gradle via: apply from: 'minx.gradle'
-// Also add to plugins {} in app_mojo/build.gradle:
-//   id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
+// Minx-Launcher (Minx Edition) Gradle configuration.
+// Applied at the bottom of app_mojo/build.gradle via: apply from: 'minx.gradle'
+// Requires plugin: id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
 
 def bundledGsonJars = fileTree(dir: 'libs', include: ['gson-*.jar']).files
 if (!bundledGsonJars.isEmpty()) {
@@ -23,6 +22,7 @@ android {
         resValue 'string', 'minx_edition_name', 'Minx Edition'
         resValue 'string', 'minx_launcher_title', 'Minx-Launcher'
         buildConfigField 'String', 'MINX_EDITION', '"Minx Edition"'
+        buildConfigField 'String', 'MINX_APP_NAME', '"Minx-Launcher"'
         buildConfigField 'boolean', 'MINX_TELEMETRY_ENABLED', 'false'
         buildConfigField 'int', 'MINX_DEFAULT_FPS_TARGET', '60'
     }
@@ -77,7 +77,7 @@ dependencies {
 }
 
 // Patch dalvik.annotation.optimization stubs into java.base when compiling with Java 9+
-// so javac does not fail with "package exists in another module: java.base" under compileSdk 36.
+// so javac does not fail under compileSdk 36.
 def minxJavaSrcDir = file('src/main/java')
 def minxDalvikOptFiles = fileTree(dir: minxJavaSrcDir, include: ['dalvik/annotation/optimization/*.java'])
 def minxPatchDir = layout.buildDirectory.dir('minx-java-patch')
