@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import git.artdeell.mojo.minx.ui.parallax.rememberParallaxOffset
-import kotlin.math.sin
 
 object MinxPalette {
     val BgDeep = Color(0xFF060913)
@@ -125,76 +124,65 @@ fun MinxParallaxBackground(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF040711), Color(0xFF0B1328), Color(0xFF060913))
+                    listOf(
+                        MinxPalette.BgDeep,
+                        Color(0xFF0A1124),
+                        MinxPalette.BgSecondary
+                    )
                 )
             )
     ) {
         if (parallaxEnabled) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val ox = tilt.value.x
-                val oy = tilt.value.y
+                val shiftX = tilt.value.x * 48f
+                val shiftY = tilt.value.y * 48f
 
-                // Distant cyan orb
+                val cyanCenter = Offset(size.width * 0.22f + shiftX, size.height * 0.24f + shiftY)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(Color(0x4438E8FF), Color.Transparent),
-                        center = Offset(size.width * 0.22f + ox * 42f, size.height * 0.26f + oy * 30f),
-                        radius = size.minDimension * 0.52f
+                        center = cyanCenter,
+                        radius = size.maxDimension * 0.55f
                     ),
-                    center = Offset(size.width * 0.22f + ox * 42f, size.height * 0.26f + oy * 30f),
-                    radius = size.minDimension * 0.52f
+                    center = cyanCenter,
+                    radius = size.maxDimension * 0.55f
                 )
 
-                // Secondary violet nebula orb
+                val violetCenter = Offset(size.width * 0.78f - shiftX, size.height * 0.72f - shiftY)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(Color(0x448B5CF6), Color.Transparent),
-                        center = Offset(size.width * 0.80f - ox * 56f, size.height * 0.72f - oy * 40f),
-                        radius = size.minDimension * 0.58f
+                        center = violetCenter,
+                        radius = size.maxDimension * 0.60f
                     ),
-                    center = Offset(size.width * 0.80f - ox * 56f, size.height * 0.72f - oy * 40f),
-                    radius = size.minDimension * 0.58f
+                    center = violetCenter,
+                    radius = size.maxDimension * 0.60f
                 )
 
-                // Subtle parallax grid lines
-                val spacing = 90f
-                val shiftX = ox * 24f
-                val shiftY = oy * 24f
-                var x = -spacing
-                while (x < size.width + spacing) {
+                val gridStep = (size.maxDimension / 14f).coerceAtLeast(48f)
+                var x = (shiftX * 0.25f) % gridStep
+                while (x < size.width) {
                     drawLine(
-                        color = Color(0x1438E8FF),
-                        start = Offset(x + shiftX, 0f),
-                        end = Offset(x + shiftX, size.height),
+                        color = Color(0x0D7CE8FF),
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
                         strokeWidth = 1f
                     )
-                    x += spacing
+                    x += gridStep
                 }
-                var y = -spacing
-                while (y < size.height + spacing) {
+                var y = (shiftY * 0.25f) % gridStep
+                while (y < size.height) {
                     drawLine(
-                        color = Color(0x128B5CF6),
-                        start = Offset(0f, y + shiftY),
-                        end = Offset(size.width, y + shiftY),
+                        color = Color(0x0D7CE8FF),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
                         strokeWidth = 1f
                     )
-                    y += spacing
-                }
-
-                // Depth starfield particles
-                for (i in 0 until 32) {
-                    val px = ((i * 73) % 100) / 100f * size.width
-                    val py = ((i * 41 + 17) % 100) / 100f * size.height
-                    val depth = (i % 3 + 1) * 14f
-                    val alpha = 0.25f + (sin(i * 1.7f) + 1f) * 0.22f
-                    drawCircle(
-                        color = if (i % 2 == 0) MinxPalette.AccentCyan.copy(alpha = alpha) else MinxPalette.TextPrimary.copy(alpha = alpha * 0.8f),
-                        radius = (i % 3 + 1.5f),
-                        center = Offset(px + ox * depth, py + oy * depth)
-                    )
+                    y += gridStep
                 }
             }
         }
+
         content()
     }
 }
