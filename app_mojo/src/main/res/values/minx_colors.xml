@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="minx_bg_deep">#FF060913</color>
+    <color name="minx_bg_secondary">#FF0C1222</color>
+    <color name="minx_glass_surface">#3816223D</color>
+    <color name="minx_glass_border">#4D7CE8FF</color>
+    <color name="minx_accent_cyan">#FF38E8FF</color>
+    <color name="minx_accent_violet">#FF8B5CF6</color>
+    <color name="minx_accent_emerald">#FF22C55E</color>
+    <color name="minx_accent_amber">#FFF59E0B</color>
+    <color name="minx_danger">#FFEF4444</color>
+    <color name="minx_text_primary">#FFF4F7FF</color>
+    <color name="minx_text_secondary">#FFA6B4D0</color>
+</resources>
