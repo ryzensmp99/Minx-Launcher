@@ -3,21 +3,13 @@
     <string name="minx_app_name">Minx-Launcher</string>
     <string name="minx_edition_badge">Minx Edition</string>
     <string name="minx_play">PLAY</string>
-    <string name="minx_launching">Launching Minx Edition…</string>
+    <string name="minx_launching">Launching Minx Edition...</string>
     <string name="minx_turbo_fps">Turbo FPS Mode</string>
-    <string name="minx_turbo_fps_desc">Lowers particles, caps background overhead, scales resolution, and prioritizes render thread for 60+ FPS</string>
-    <string name="minx_parallax_toggle">Motion-Reactive Parallax</string>
-    <string name="minx_static_dark">Static Dark Mode</string>
-    <string name="minx_panel_mods">Mods</string>
-    <string name="minx_panel_shaders">Shaders</string>
-    <string name="minx_panel_resource_packs">Resource Packs</string>
-    <string name="minx_panel_settings">Settings</string>
+    <string name="minx_parallax_bg">Parallax Background</string>
     <string name="minx_skin_studio">Skin Studio</string>
     <string name="minx_controls_editor">Custom Controls</string>
-    <string name="minx_import_jar">Import .jar</string>
-    <string name="minx_import_zip">Import .zip</string>
-    <string name="minx_import_png">Upload .png</string>
-    <string name="minx_import_json">Import .json</string>
-    <string name="minx_export_json">Export .json</string>
-    <string name="minx_telemetry_off">Zero Background Telemetry</string>
+    <string name="minx_panel_mods">Mods</string>
+    <string name="minx_panel_shaders">Shaders</string>
+    <string name="minx_panel_packs">Resource Packs</string>
+    <string name="minx_panel_settings">Settings</string>
 </resources>
