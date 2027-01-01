@@ -76,6 +76,41 @@ jobs:
       - name: Prepare output directory
         run: mkdir -p out
 
+      - name: Enable Compose plugin and Minx Gradle config
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          p = Path("app_mojo/build.gradle")
+          text = p.read_text(encoding="utf-8")
+          changed = False
+
+          if not re.search(r"^\s*id\s+['\"]org\.jetbrains\.kotlin\.plugin\.compose['\"]", text, re.M):
+              new_text, count = re.subn(
+                  r"^([ \t]*)(id\s+['\"]org\.jetbrains\.kotlin\.android['\"]\s+version\s+['\"]([^'\"]+)['\"])",
+                  r"\1\2\n\1id 'org.jetbrains.kotlin.plugin.compose' version '\3'",
+                  text,
+                  count=1,
+                  flags=re.M,
+              )
+              if count:
+                  text = new_text
+                  changed = True
+              else:
+                  raise SystemExit("ERROR: Could not find org.jetbrains.kotlin.android plugin declaration in app_mojo/build.gradle")
+
+          if not re.search(r"^\s*apply\s+from:\s*['\"]minx\.gradle['\"]", text, re.M):
+              text = text.rstrip() + "\n\napply from: 'minx.gradle'\n"
+              changed = True
+
+          if changed:
+              p.write_text(text, encoding="utf-8")
+              print("Patched app_mojo/build.gradle: enabled Compose compiler plugin and applied minx.gradle")
+          else:
+              print("app_mojo/build.gradle already enables Compose compiler plugin and applies minx.gradle")
+          PY
+
       - name: Build Minx-Launcher Debug APK (Full)
         run: |
           gradle :app_mojo:assembleFullDebug --no-daemon --stacktrace
