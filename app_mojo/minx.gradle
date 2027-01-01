@@ -3,6 +3,15 @@
 // Also add to plugins {} in app_mojo/build.gradle:
 //   id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
 
+def bundledGsonJars = fileTree(dir: 'libs', include: ['gson-*.jar']).files
+if (!bundledGsonJars.isEmpty()) {
+    configurations.configureEach { config ->
+        if (config.name.endsWith('CompileClasspath') || config.name.endsWith('RuntimeClasspath')) {
+            config.exclude group: 'com.google.code.gson', module: 'gson'
+        }
+    }
+}
+
 android {
     buildFeatures {
         compose true
@@ -60,7 +69,9 @@ dependencies {
     implementation 'androidx.compose.animation:animation'
 
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
-    implementation 'com.google.code.gson:gson:2.13.1'
+    if (bundledGsonJars.isEmpty()) {
+        implementation 'com.google.code.gson:gson:2.13.1'
+    }
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
 }
