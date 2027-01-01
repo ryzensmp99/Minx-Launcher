@@ -75,3 +75,38 @@ dependencies {
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
 }
+
+// Patch dalvik.annotation.optimization stubs into java.base when compiling with Java 9+
+// so javac does not fail with "package exists in another module: java.base" under compileSdk 36.
+def minxJavaSrcDir = file('src/main/java')
+def minxDalvikOptFiles = fileTree(dir: minxJavaSrcDir, include: ['dalvik/annotation/optimization/*.java'])
+def minxPatchDir = layout.buildDirectory.dir('minx-java-patch')
+
+if (!minxDalvikOptFiles.isEmpty()) {
+    def minxPrepareJavaPatch = tasks.register('minxPrepareJavaPatch', Sync) {
+        from(minxJavaSrcDir) {
+            include 'dalvik/annotation/optimization/*.java'
+        }
+        includeEmptyDirs = false
+        into(minxPatchDir)
+    }
+
+    afterEvaluate {
+        tasks.withType(JavaCompile).configureEach { task ->
+            if (task.name.startsWith('compile') &&
+                task.name.endsWith('JavaWithJavac') &&
+                !task.name.contains('Test') &&
+                task.sourceCompatibility != null &&
+                JavaVersion.toVersion(task.sourceCompatibility).isJava9Compatible()) {
+                task.dependsOn(minxPrepareJavaPatch)
+                task.exclude('**/dalvik/annotation/optimization/*.java')
+                if (!task.options.compilerArgs.any { it.toString().startsWith('java.base=') }) {
+                    task.options.compilerArgs.addAll([
+                        '--patch-module', "java.base=${minxPatchDir.get().asFile.absolutePath}",
+                        '--add-exports', 'java.base/dalvik.annotation.optimization=ALL-UNNAMED'
+                    ])
+                }
+            }
+        }
+    }
+}
