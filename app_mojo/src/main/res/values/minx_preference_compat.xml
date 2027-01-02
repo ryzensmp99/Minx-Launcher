@@ -4,7 +4,6 @@
     <attr name="useSimpleSummaryProvider" format="boolean" />
     <attr name="showSeekBarValue" format="boolean" />
     <attr name="min" format="integer" />
-    <attr name="seekBarIncrement" format="integer" />
     <attr name="selectable" format="boolean" />
     <attr name="adjustable" format="boolean" />
     <attr name="updatesContinuously" format="boolean" />
