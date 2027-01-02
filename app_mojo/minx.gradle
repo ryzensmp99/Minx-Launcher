@@ -2,12 +2,19 @@
 // Applied at the bottom of app_mojo/build.gradle via: apply from: 'minx.gradle'
 // Requires plugin: id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
 
-def bundledGsonJars = fileTree(dir: 'libs', include: ['gson-*.jar']).files
-if (!bundledGsonJars.isEmpty()) {
-    configurations.configureEach { config ->
-        if (config.name.endsWith('CompileClasspath') || config.name.endsWith('RuntimeClasspath')) {
-            config.exclude group: 'com.google.code.gson', module: 'gson'
+import java.util.jar.JarFile
+import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.FileCollectionDependency
+
+def bundledGsonJars = fileTree(dir: 'libs', include: ['gson-*.jar']).files.findAll { File jar ->
+    if (!jar.isFile() || jar.length() == 0L) return false
+    try {
+        new JarFile(jar).withCloseable { jf ->
+            jf.getEntry('com/google/gson/JsonObject.class') != null &&
+            jf.getEntry('com/google/gson/JsonParser.class') != null
         }
+    } catch (Exception ignored) {
+        false
     }
 }
 
@@ -71,11 +78,48 @@ dependencies {
     implementation 'androidx.compose.animation:animation'
 
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
-    if (bundledGsonJars.isEmpty()) {
-        implementation 'com.google.code.gson:gson:2.13.1'
-    }
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
+}
+
+afterEvaluate {
+    def isJarDeclaredIn = { List<String> configNames ->
+        if (bundledGsonJars.isEmpty()) return false
+        def canonicalTargets = bundledGsonJars.collect { it.canonicalFile } as Set
+        configNames.any { String name ->
+            def cfg = configurations.findByName(name)
+            if (cfg == null) return false
+            cfg.allDependencies.any { dep ->
+                if (dep instanceof FileCollectionDependency) {
+                    try {
+                        dep.files.files.any { File f -> canonicalTargets.contains(f.canonicalFile) }
+                    } catch (Exception ignored) {
+                        false
+                    }
+                } else {
+                    false
+                }
+            }
+        }
+    }
+
+    def hasBundledGsonOnCompile = isJarDeclaredIn(['implementation', 'api', 'compileOnly'])
+    def hasBundledGsonOnRuntime = isJarDeclaredIn(['implementation', 'api', 'runtimeOnly'])
+
+    if (hasBundledGsonOnCompile || hasBundledGsonOnRuntime) {
+        configurations.configureEach { Configuration config ->
+            if (config.canBeResolved &&
+                config.state == Configuration.State.UNRESOLVED &&
+                (config.name.endsWith('CompileClasspath') || config.name.endsWith('RuntimeClasspath'))) {
+                config.exclude group: 'com.google.code.gson', module: 'gson'
+            }
+        }
+        if (!hasBundledGsonOnCompile) {
+            project.dependencies.add('compileOnly', project.files(bundledGsonJars))
+        }
+    } else {
+        project.dependencies.add('implementation', 'com.google.code.gson:gson:2.13.1')
+    }
 }
 
 // Patch dalvik.annotation.optimization stubs into java.base when compiling with Java 9+
@@ -102,10 +146,10 @@ if (!minxDalvikOptFiles.isEmpty()) {
                 JavaVersion.toVersion(task.sourceCompatibility).isJava9Compatible()) {
                 task.dependsOn(minxPrepareJavaPatch)
                 task.exclude('**/dalvik/annotation/optimization/*.java')
-                if (!task.options.compilerArgs.any { it.toString().startsWith('java.base=') }) {
+                if (!task.options.compilerArgs.contains('--patch-module')) {
                     task.options.compilerArgs.addAll([
-                        '--patch-module', "java.base=${minxPatchDir.get().asFile.absolutePath}",
-                        '--add-exports', 'java.base/dalvik.annotation.optimization=ALL-UNNAMED'
+                        '--patch-module',
+                        "java.base=${minxPatchDir.get().asFile.absolutePath}"
                     ])
                 }
             }
